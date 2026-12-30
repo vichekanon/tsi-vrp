@@ -38,6 +38,7 @@ nav button[aria-selected=true] b{background:var(--acc);color:#fff}
 #map{position:absolute;inset:0;background:var(--land)}
 #fab{position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:700;background:var(--acc);color:#fff;border:0;border-radius:28px;padding:14px 22px;font:700 17px Inter,"Noto Sans Khmer",sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;min-height:52px}
 #fab:disabled{opacity:.6}
+#satBtn{position:absolute;left:10px;top:86px;z-index:650;background:var(--bg);color:var(--ink);border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:8px 12px;font:600 14px Inter,'Noto Sans Khmer',sans-serif;min-height:42px;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.2)}
 #stats{position:absolute;right:12px;top:12px;z-index:600;background:var(--head);color:#fff;border-radius:10px;padding:8px 14px;text-align:right;display:none}
 #stats b{font:800 26px/1 "Inter Tight",sans-serif;display:block}
 #stats span{font-size:12px;color:var(--lime)}
@@ -104,7 +105,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </header>
 <main>
   <aside><nav role="tablist" id="tabs"></nav><div id="panel"></div></aside>
-  <div id="mapwrap"><div id="map" aria-label="Map"></div><div id="stats"><b id="statkm"></b><span id="statlab"></span></div><div id="maptip"></div><button id="fab">Find best route</button></div>
+  <div id="mapwrap"><div id="map" aria-label="Map"></div><div id="stats"><b id="statkm"></b><span id="statlab"></span></div><div id="maptip"></div><button id="satBtn" hidden>🛰 Satellite</button><button id="fab">Find best route</button></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -154,7 +155,7 @@ roadsBusy:["Getting road distances…","កំពុងយកចម្ងាយ�
 osrmDown:["Could not draw the road lines. Check the internet and press Find best route again.","មិនអាចគូរផ្លូវតាមដងផ្លូវបានទេ។ សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច ស្វែងរកផ្លូវល្អបំផុត ម្តងទៀត។"],
 schematic:["Simplified map (no internet map here).","ផែនទីសាមញ្ញ (គ្មានផែនទីអ៊ីនធឺណិតនៅទីនេះ)។"],
 tapTip:["Tap the map to pick a location.","ចុចលើផែនទីដើម្បីជ្រើសទីតាំង។"],
-loc:["Location","ទីតាំង"]
+loc:["Location","ទីតាំង"],satV:["Satellite","រូបភាពផ្កាយរណប"],mapV:["Map","ផែនទី"]
 };
 let LG=0;const t=k=>(T[k]||[k,k])[LG];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -295,7 +296,9 @@ GEO.rivers.forEach(c=>L.polyline(c,{color:'#7fb6dc',weight:16,opacity:.75,intera
 LANDMARKS.forEach(([n,a,b])=>L.marker([a,b],{interactive:false,keyboard:false,icon:L.divIcon({className:'lm',html:esc(n),iconSize:null,iconAnchor:[-6,6]})}).addTo(bg));
 const esri=n=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/'+n+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'});
 const BASES={'Map':esri('World_Street_Map'),'Satellite':esri('World_Imagery')};
-Object.values(BASES).forEach(b=>b.on('tileload',()=>{if(!tiles){tiles=true;map.removeLayer(bg);tip();L.control.layers(BASES,null,{position:'topleft'}).addTo(map)}}));
+let sat=false;
+Object.values(BASES).forEach(b=>b.on('tileload',()=>{if(!tiles){tiles=true;map.removeLayer(bg);tip();document.getElementById('satBtn').hidden=false}}));
+function setSat(on){sat=on;map.removeLayer(on?BASES.Map:BASES.Satellite);(on?BASES.Satellite:BASES.Map).addTo(map);document.getElementById('satBtn').textContent=on?'🗺 '+t('mapV'):'🛰 '+t('satV')}
 BASES.Map.addTo(map);
 map.on('click',e=>{if(SHARED)return;if(S.tab!=='loc'){S.tab='loc';renderPanel()}pick(e.latlng.lat,e.latlng.lng,'')});
 function pick(lat,lng,name){
@@ -432,7 +435,7 @@ function renderPanel(){
 }
 function renderAll(){
   document.body.classList.toggle('km',LG===1);document.documentElement.lang=LG?'km':'en';
-  document.getElementById('sub').textContent=t('sub');document.getElementById('fab').textContent=t('find');
+  document.getElementById('sub').textContent=t('sub');document.getElementById('fab').textContent=t('find');document.getElementById('satBtn').textContent=sat?'🗺 '+t('mapV'):'🛰 '+t('satV');
   document.getElementById('lang-en').setAttribute('aria-pressed',LG===0);document.getElementById('lang-km').setAttribute('aria-pressed',LG===1);
   renderPanel();drawMap();
 }
@@ -479,6 +482,7 @@ async function share(){
 document.getElementById('lang-en').onclick=()=>{LG=S.lang=0;persist();renderAll()};
 document.getElementById('lang-km').onclick=()=>{LG=S.lang=1;persist();renderAll()};
 document.getElementById('fab').onclick=findBest;
+document.getElementById('satBtn').onclick=()=>setSat(!sat);
 document.getElementById('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;persist();renderPanel();tip()};
 const onAct=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.wh){makeWh(b.dataset.wh);return}
